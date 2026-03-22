@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  # 1. THE DATABASE
+  db:
+    image: postgres:15-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: supersecretpassword
+      POSTGRES_DB: campus_marketplace
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  # 2. THE BACKEND
+  backend:
+    build: ./marketplace
+    ports:
+      - "5000:5000"
+    environment:
+      # Automatically connect to the 'db' container created above
+      - DATABASE_URL=postgresql://postgres:supersecretpassword@db:5432/campus_marketplace
+      - JWT_SECRET=iitpatna_campus_connect_secret
+    depends_on:
+      - db
+
+  # 3. THE FRONTEND
+  frontend:
+    build: ./campus-frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+# This keeps the database data permanent even if the container stops
+volumes:
+  pgdata:

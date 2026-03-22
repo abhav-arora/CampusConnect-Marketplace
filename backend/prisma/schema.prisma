@@ -1,0 +1,96 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Enums for standardizing product and interest states
+enum ListingType {
+  SELL
+  RENT
+}
+
+enum ProductStatus {
+  AVAILABLE
+  OUT_OF_STOCK
+  SOLD_OUT
+  RENTED_OUT
+}
+
+enum InterestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  COMPLETED
+}
+
+// Models
+
+model User {
+  id             String     @id @default(uuid())
+  name           String
+  email          String     @unique // We will enforce the college domain (e.g., @iitp.ac.in) in the controller
+  passwordHash   String
+  bio            String?
+  profilePicture String?
+  contactNumber  String?
+  isVerified     Boolean    @default(false)
+  
+  // Relations
+  products       Product[]  @relation("UserProducts")
+  interests      Interest[] @relation("UserInterests")
+
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+}
+
+model Product {
+  id            String        @id @default(uuid())
+  sellerId      String
+  title         String
+  description   String        @db.Text
+  price         Float
+  listingType   ListingType
+  stockQuantity Int           @default(1)
+  status        ProductStatus @default(AVAILABLE)
+  images        String[]      // Array of image URLs
+  
+  // Relations
+  seller        User          @relation("UserProducts", fields: [sellerId], references: [id], onDelete: Cascade)
+  interests     Interest[]    @relation("ProductInterests")
+
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([sellerId])
+  @@index([status, listingType]) // Optimizes filtering by type and availability
+}
+
+model Interest {
+  id        String         @id @default(uuid())
+  productId String
+  buyerId   String
+  status    InterestStatus @default(PENDING)
+  message   String?        @db.Text
+  
+  // Relations
+  product   Product        @relation("ProductInterests", fields: [productId], references: [id], onDelete: Cascade)
+  buyer     User           @relation("UserInterests", fields: [buyerId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  // Ensures a user can only express interest in a specific product once to prevent spam
+  @@unique([productId, buyerId])
+  @@index([productId])
+  @@index([buyerId])
+}
